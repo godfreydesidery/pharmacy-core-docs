@@ -10,6 +10,7 @@ mvn -pl application/pharmacy-core -am spring-boot:run -Dspring-boot.run.profiles
 ```
 
 - It starts an embedded PostgreSQL on port 54330, with its data in `application/pharmacy-core/target/local-postgres` and the production roles. It then migrates all schemas.
+- **PostgreSQL major versions (QA-OPS-4).** The build bundles PostgreSQL 18. A data directory made by another major (the demo database, QA copies and the world's `.data/postgres` made before the move to 18 are PostgreSQL 17: see their `PG_VERSION`) is refused at start with what to do. Either start that directory with a matching server on the same port first (`pg_ctl -D <dir> -o "-p <port>" -l <log> -w -t 120 start`; the API then uses the running server), upgrade it with `pg_upgrade`, or point `PHARMACY_LOCAL_DATA` at a new directory and let it seed.
 - It creates the root administrator and the demo tenant **Afya Pharmacy (AFYA)**, with branches HQ and MBZ.
 - API: `http://localhost:8080/api/v1`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
