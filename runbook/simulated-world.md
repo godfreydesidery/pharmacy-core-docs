@@ -192,6 +192,9 @@ fails, find the root cause before trusting the count. One bug can fail hundreds 
 | Quarter 1 (Jan 2027 sim) | Receiving more of a batch at a new cost kept the old cost; the ledger's inventory drifted above stock at cost | `pharmacy-core-api` PR #6: weighted-average batch cost |
 | Quarter 1 (Dec 2026 sim) | Simultaneous sign-ins of one person returned 409 `stale_version` | `pharmacy-core-api` PR #6: the sign-in update skips the version check |
 | Batch 10 run (28 Dec 2026 sim) | Two claim rejections charged to one new patient at once both create the patient's receivable account; the second fails on `accounts_tenant_uid_customer_uid_key` and waits for the event's redelivery, so until then ledger 1100 is above what customers owe (TZS 500 in TUMAINI) | Batch 10: opening the account takes the customer's credit lock and reads again (ReceivableAccountRaceTest) |
+| Stakeholder run (Apr 2027 sim, 6 Dec 2026) | A ledger posting claimed for resubmission and then lost is never delivered again: sale INV-HQ-055370 (TZS 500) never reached the journal and `/actuator/health` stays DOWN (QA-EVT-1) | Open: `pharmacy-core-api` #143 |
+| Stakeholder run (Jun 2027 sim, 6 Dec 2026) | A cash refund larger than the drawer is accepted; expected cash goes negative and the till cannot be closed truthfully (QA-SALES-6) | Open, owner decision: `pharmacy-core-api` #144 |
+| Stakeholder run (Jun 2027 sim, 6 Dec 2026) | Gap: no way to bank takings or move money between cash (1000), bank (1010) and mobile money (1020); payments overdraw bank and wallet silently (QA-FIN-10) | Open, owner decision: `pharmacy-core-api` #145 |
 
 ### Gotchas
 
@@ -209,6 +212,15 @@ fails, find the root cause before trusting the count. One bug can fail hundreds 
 - **List size.** List pages hold at most 100 items.
 - **The web app's date.** "Today" is the browser's real date. Move the date pickers into the
   simulated quarter.
+- **Posting lag.** Ledger postings run on the async reactions pool, so on a busy day the journal
+  trails the sales by seconds to minutes. Before the 22:00 checks the world waits until every
+  event publication of the last two days is complete ("books settled in Ns" on the day line;
+  finding `events-unsettled` after 300 s).
+- **Retention under the sim clock.** The retention job clamps its cutoff to `least(p_now, now())`
+  (platform V7), so with the clock in 2027 it deletes nothing that is younger in real time. The
+  retention checks pass without exercising deletion.
+- **Transfers.** The sender cannot receive its own transfer (`receiver_is_sender`), and a
+  pharmacist has no `inventory.transfer`. The world has a manager, store keeper or owner receive.
 - **Restarting mid-day.** A day interrupted mid-way is replayed. That day's sales-report check is
   skipped, because the report also holds the first attempt's sales.
 
