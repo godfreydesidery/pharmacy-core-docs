@@ -203,6 +203,9 @@ fails, find the root cause before trusting the count. One bug can fail hundreds 
 | Chaos on main, 30 Nov 2026 | Erasing the biggest pharmacy (UZIMA, about 1.58 million rows) is refused after 30.2 s: `422 erase_refused: ERROR: canceling statement due to statement timeout`. The erasure runs in the ordinary 30 s statement limit, and the refusal carries the database's error text | Open: `pharmacy-core-api` #92 |
 | QA run of 29 Nov 2026, traced 30 Nov | Every pharmacy's ledger Inventory sat above its stock at cost from 19–24 Jan 2027 (UZIMA TZS 1,243,100 by 27 Feb; 467 nightly failures, all `inventory-matches-stock`). The quarter was played on 19 Nov code, before PR #6: from 17 Jan the world re-received January lots at new supplier prices and the batch kept its old cost (the world's own `batch-cost-on-rereceipt` finding of 17 Jan). Every sale, receipt and return posts exactly its lines (checked: 72 UZIMA receipts, the sales of the jump days); the gap is units revalued at the old cost. It stopped growing once the API had PR #6 and never moved on main | Not a new bug: PR #6. Historical data, not corrected: the check records each pharmacy's gap once as a known baseline and then fails if it moves by a cent (QA-WORLD-4) |
 | Batch 10 run (28 Dec 2026 sim) | Two claim rejections charged to one new patient at once both create the patient's receivable account; the second fails on `accounts_tenant_uid_customer_uid_key` and waits for the event's redelivery, so until then ledger 1100 is above what customers owe (TZS 500 in TUMAINI) | Batch 10: opening the account takes the customer's credit lock and reads again (ReceivableAccountRaceTest) |
+| Stakeholder run (Apr 2027 sim, 6 Dec 2026) | A ledger posting claimed for resubmission and then lost is never delivered again: sale INV-HQ-055370 (TZS 500) never reached the journal and `/actuator/health` stays DOWN (QA-EVT-1) | Open: `pharmacy-core-api` #143 |
+| Stakeholder run (Jun 2027 sim, 6 Dec 2026) | A cash refund larger than the drawer is accepted; expected cash goes negative and the till cannot be closed truthfully (QA-SALES-6) | Open, owner decision: `pharmacy-core-api` #144 |
+| Stakeholder run (Jun 2027 sim, 6 Dec 2026) | Gap: no way to bank takings or move money between cash (1000), bank (1010) and mobile money (1020); payments overdraw bank and wallet silently (QA-FIN-10) | Open, owner decision: `pharmacy-core-api` #145 |
 
 ### The nightly checks (exact, since 30 Nov 2026)
 
@@ -242,6 +245,15 @@ Every comparison is to the cent; a red check makes `run` exit 1.
 - **List size.** List pages hold at most 100 items.
 - **The web app's date.** "Today" is the browser's real date. Move the date pickers into the
   simulated quarter.
+- **Posting lag.** Ledger postings run on the async reactions pool, so on a busy day the journal
+  trails the sales by seconds to minutes. Before the 22:00 checks the world waits until every
+  event publication of the last two days is complete ("books settled in Ns" on the day line;
+  finding `events-unsettled` after 300 s).
+- **Retention under the sim clock.** The retention job clamps its cutoff to `least(p_now, now())`
+  (platform V7), so with the clock in 2027 it deletes nothing that is younger in real time. The
+  retention checks pass without exercising deletion.
+- **Transfers.** The sender cannot receive its own transfer (`receiver_is_sender`), and a
+  pharmacist has no `inventory.transfer`. The world has a manager, store keeper or owner receive.
 - **Restarting mid-day.** A day interrupted mid-way is replayed. That day's sales-report check is
   skipped, because the report also holds the first attempt's sales.
 
