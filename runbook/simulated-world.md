@@ -97,8 +97,17 @@ npm run world -- watch           # the web app on http://localhost:4390 against 
 npm run down                     # stops the API (database first), Mailpit and the web app
 ```
 
+**On main (since 29 Nov 2026).** The API bundles PostgreSQL 18 and refuses another major's data
+directory that it would have to start itself (QA-OPS-4). The world's `.data/postgres` is PostgreSQL
+17, so `npm run up` (and `chaos`, for its copies) starts it first with the PostgreSQL 17 `pg_ctl`
+that the embedded server unpacked under `%TEMP%\embedded-pg`, and the API then uses the running
+server. Mail reaches Mailpit on `localhost:1025` without TLS: the launcher sets
+`PHARMACY_NOTIFICATIONS_SMTP_ALLOWEDHOSTS` and `PHARMACY_NOTIFICATIONS_SMTP_PLAINTEXTHOSTS`, which
+the API honours in the local and sim profiles only.
+
 | Command | What it does |
 |---|---|
+| `check [--only UZIMA,NEEMA]` | Runs every nightly check now, deep (default: the focal pharmacies); exits 1 on a red check |
 | `run --days 7 --only UZIMA,NEEMA` | A week, two pharmacies |
 | `run --traffic 0.5` | Half the customers (faster) |
 | `run --days 1 --pace 10 --only UZIMA` | One day, ten real seconds per simulated hour, for watching in the web app |
@@ -191,10 +200,34 @@ fails, find the root cause before trusting the count. One bug can fail hundreds 
 |---|---|---|
 | Quarter 1 (Jan 2027 sim) | Receiving more of a batch at a new cost kept the old cost; the ledger's inventory drifted above stock at cost | `pharmacy-core-api` PR #6: weighted-average batch cost |
 | Quarter 1 (Dec 2026 sim) | Simultaneous sign-ins of one person returned 409 `stale_version` | `pharmacy-core-api` PR #6: the sign-in update skips the version check |
+| Chaos on main, 30 Nov 2026 | Erasing the biggest pharmacy (UZIMA, about 1.58 million rows) is refused after 30.2 s: `422 erase_refused: ERROR: canceling statement due to statement timeout`. The erasure runs in the ordinary 30 s statement limit, and the refusal carries the database's error text | Open: `pharmacy-core-api` #92 |
+| QA run of 29 Nov 2026, traced 30 Nov | Every pharmacy's ledger Inventory sat above its stock at cost from 19–24 Jan 2027 (UZIMA TZS 1,243,100 by 27 Feb; 467 nightly failures, all `inventory-matches-stock`). The quarter was played on 19 Nov code, before PR #6: from 17 Jan the world re-received January lots at new supplier prices and the batch kept its old cost (the world's own `batch-cost-on-rereceipt` finding of 17 Jan). Every sale, receipt and return posts exactly its lines (checked: 72 UZIMA receipts, the sales of the jump days); the gap is units revalued at the old cost. It stopped growing once the API had PR #6 and never moved on main | Not a new bug: PR #6. Historical data, not corrected: the check records each pharmacy's gap once as a known baseline and then fails if it moves by a cent (QA-WORLD-4) |
 | Batch 10 run (28 Dec 2026 sim) | Two claim rejections charged to one new patient at once both create the patient's receivable account; the second fails on `accounts_tenant_uid_customer_uid_key` and waits for the event's redelivery, so until then ledger 1100 is above what customers owe (TZS 500 in TUMAINI) | Batch 10: opening the account takes the customer's credit lock and reads again (ReceivableAccountRaceTest) |
 | Stakeholder run (Apr 2027 sim, 6 Dec 2026) | A ledger posting claimed for resubmission and then lost is never delivered again: sale INV-HQ-055370 (TZS 500) never reached the journal and `/actuator/health` stays DOWN (QA-EVT-1) | Open: `pharmacy-core-api` #143 |
 | Stakeholder run (Jun 2027 sim, 6 Dec 2026) | A cash refund larger than the drawer is accepted; expected cash goes negative and the till cannot be closed truthfully (QA-SALES-6) | Open, owner decision: `pharmacy-core-api` #144 |
 | Stakeholder run (Jun 2027 sim, 6 Dec 2026) | Gap: no way to bank takings or move money between cash (1000), bank (1010) and mobile money (1020); payments overdraw bank and wallet silently (QA-FIN-10) | Open, owner decision: `pharmacy-core-api` #145 |
+
+### The nightly checks (exact, since 30 Nov 2026)
+
+Every comparison is to the cent; a red check makes `run` exit 1.
+
+| Check | What must hold |
+|---|---|
+| `ledger-balanced` | debits = credits |
+| `accounts-on-their-side` | cash, mobile money and inventory never in credit; payables, tax and vouchers never in debit (the bank may be overdrawn: the world never banks its cash) |
+| `stock-matches-world`, `stock-never-negative` | every shelf holds what the world put there and took away |
+| `inventory-matches-stock` | 1200 = stock at batch cost + stock in transit at batch cost, less the pharmacy's known baseline |
+| `receivables-match-ledger` | 1100 = what customers owe − their unallocated credit |
+| `payables-match-ledger` | 2000 = what is owed to suppliers |
+| `insurance-matches-ledger` (deep) | 1110 = claims not yet paid |
+| `sales-report-matches-world` | the day's sales report = the sales the world made, less refunds |
+| `vouchers-match-ledger` | 2300 = the balances on active vouchers (focal pharmacies sell a gift voucher a day, so it is never 0 = 0) |
+| `daily-balances-match-journal` | the daily balances read model = the journal (last 2 days) |
+| `every-document-posted` (deep) | every document of the last 2 days has its journal entry |
+| `vat-matches-ledger` (deep) | 2100 = the tax on every sale since the world began, net of returns (the sales, not the VAT report, which reads the same balances as the ledger) |
+| `till-cash-at-close` | each shift closed today expects float + cash − change − cash refunds + voucher cash, and its variance is counted − expected |
+| `controlled-register-matches-stock` (deep) | each controlled register's in − out = what is on hand at that branch |
+| `billing-matches-subscription` (deep) | an invoice past due leaves the subscription PAST_DUE, past the grace SUSPENDED; with none, neither |
 
 ### Gotchas
 

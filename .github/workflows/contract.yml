@@ -1,0 +1,21 @@
+name: contract
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  routes:
+    # QA-API-2: every route of the API is listed in contracts/routes.md, generated from
+    # contracts/openapi.json; this fails when the list is not current.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node contracts/generate-routes.mjs --check

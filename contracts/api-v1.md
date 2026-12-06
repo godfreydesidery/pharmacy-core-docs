@@ -2,6 +2,8 @@
 
 The HTTP contract between `pharmacy-core-api` and its clients (`pharmacy-core-web`, POS terminals, partner systems). The running API also serves the generated OpenAPI 3.1 document at `/v3/api-docs` and Swagger UI at `/swagger-ui.html`. If this page and the generated document disagree, the generated document wins.
 
+**Every route is listed in [`routes.md`](routes.md)**, generated from [`openapi.json`](openapi.json) (a copy of the API repo's `docs/openapi.json`, which its build keeps equal to what the code serves) by `node contracts/generate-routes.mjs`; `node contracts/generate-routes.mjs --check` fails when the two differ, so a route can no longer go undocumented (QA-API-2). This page keeps the conventions and the business rules.
+
 - Base path: `/api/v1`
 - Local base URL: `http://localhost:8080/api/v1`
 - JSON only (`application/json`), UTF-8, field names in camelCase.
@@ -950,10 +952,10 @@ A second person approves a sensitive action. It is the same for every action:
 1. The request is refused `403 approval_required`. The problem's extra members say what needs approving: `action` and `amount` (base currency, or a percent for `DEEP_DISCOUNT` and `DEEP_PROMOTION`).
 2. On the same screen a manager types their sign-in and password:
 
-   `POST /approvals` (TENANT, any signed-in member) `{ "action", "amount", "reference"?, "login", "password" }` → `201 { "token": "pap_…", "action", "amount", "approvedBy", "expiresAt" }`.
+   `POST /approvals` (TENANT, any signed-in member) `{ "action", "amount", "reference", "login", "password", "code"? }` → `201 { "token": "pap_…", "action", "amount", "approvedBy", "expiresAt" }`. `reference` is the refusal's `reference` member, copied as it is.
 
-   The approver holds `approvals.grant` in this pharmacy and branch and is never the requester. Refusals: `approver_is_requester` (422), `not_an_approver` (403), `invalid_credentials` (422), `invalid_action` (422). A wrong password counts towards the approver's lock-out.
-3. The same request is sent again with the header `X-Approval: pap_…`. The approval is single use, lasts two minutes, and covers that action for the requester up to its amount. A used, expired, smaller or other person's approval is `403 approval_invalid`.
+   The approver holds `approvals.grant` in this pharmacy and branch and is never the requester. When the approver's account has an authenticator app, `code` is its current code (QA-AUTH-1): without it `422 approver_code_required` (with `codeRequired: true`), a wrong one `422 invalid_code`. Other refusals: `approver_is_requester` (422), `not_an_approver` (403), `invalid_credentials` (422), `invalid_action` (422), `value_out_of_range` (422, an amount too large to store). A wrong password or code counts towards the approver's lock-out, and three wrong tries from one requester within 15 minutes close the box for that requester: `423 approval_attempts_locked` with `Retry-After` (QA-AUTH-3).
+3. The same request is sent again with the header `X-Approval: pap_…`. **An approval covers only the request it was given for** (the owner's decision of 29 Nov 2026, QA-APPR-1): the same action, the same `reference` (the sale's idempotency key for `DEEP_DISCOUNT`, the sale's number for a return, the voucher's holder or masked code, the document's number), the same branch (`X-Branch-Id`, or none), the same requester, and an amount up to the approved one. It is single use and lasts two minutes. Anything else is `403 approval_invalid`, whose problem names the `reference` wanted.
 
 One request may need two approvals, for example a late return of a damaged controlled medicine. `X-Approval` is a list header (RFC 9110), so the request is sent with `X-Approval: pap_a, pap_b`; each action uses its own. An approval of another action does not stand in: that action is asked for (`approval_required`). Refused requests are not recorded by `Idempotency-Key`, so the retry keeps its key. Approvals are kept in `platform.approvals` and audited as `APPROVAL_GRANTED` and `APPROVAL_USED`. A root administrator needs none.
 
@@ -1068,7 +1070,7 @@ With `requireOpenShift`, a sale, a return and a voucher need the person's own op
   An unknown uid is `404 export_not_found`.
 - **How it is built:** in short paged transactions, so it is not one snapshot; the manifest says so.
 - **Columns:** they are explicit. Root's internal notes are left out, and former staff appear with the details the pharmacy kept (`former_*`).
-- **The old routes:** `GET /data-export` and root's `GET /platform/tenants/{uid}/export` still work, and also take the one-at-a-time slot.
+- **The old routes are gone** (QA-PERF-2): `GET /data-export` and root's `GET /platform/tenants/{uid}/export` answer `405`. The root console uses the same job: `POST /platform/tenants/{uid}/export` (`platform.manage`, step-up) → `202`, then `GET /platform/tenants/{uid}/export/{exportUid}` as above.
 
 ### Spreadsheet exports
 Text cells starting with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'` (OWASP CSV injection). Numbers stay numeric.
@@ -1437,3 +1439,52 @@ Supplier debit note:
 **Fiscal (VFD provider)**
 - A provider adapter is one `@Component` implementing `sales.ports.outbound.FiscalReceipts`, with `@ConditionalOnProperty(name = "pharmacy.integrations.fiscal.provider", havingValue = "<provider>")` and its own `provider()`.
 - It handles RECEIPT, CREDIT_NOTE, DEBIT_NOTE and Z_REPORT.
+
+## 26. Fixes of the regression and adversarial review (29 Nov 2026)
+
+The defects of `qa/regression-adversarial-2026-11-29.md` and the owner's decisions of the same day. New refusal reasons are in every client's dictionaries (EN and SW).
+
+### Owner's decisions
+
+- **Expiry date.** A batch's expiry date is the first day it may not be sold, dispensed or moved for sale. On and after that day the batch is out of FEFO, the till's sellable quantity and transfers out; short stock because of it is `422 stock_expired` (`product`, `available`, `requested`, `expired`), instead of a plain `insufficient_stock`. Stocking (goods receipt, opening stock, repackaging output) a batch whose expiry is today or earlier is `422 batch_expired`. A batch is `expired: true` in `GET /stock/{uid}/batches` from its expiry date; `GET /stock/summary`'s `expired` counts it, `expiringSoon` no longer does. A destruction for `EXPIRED` is allowed from the expiry date. The month-end write-down already treated 0 days left as expired.
+- **Approvals** cover only their request (§19).
+- **Cost.** A new permission `inventory.cost` ("See cost prices, stock value at cost and margins") is held by every built-in role but the Cashier. Without it, every answer leaves out `costPrice`, `unitCost`, `baseUnitCost`, `outputUnitCost`, `averageCost`, `costValue`, `cost`, `totalCost`, `costOfSales`, `costAtRisk`, `stockAtCost`, `profit`, `grossProfit`, `netProfit`, `margin`, `marginPercent` and the dashboard's `purchases`, wherever they appear, and the product, stock and expiring-batch exports leave out their cost columns. access V26 gives it to the built-in Administrator, Branch Manager, Pharmacist, Store Keeper and Accountant of every pharmacy, and to each pharmacy's own roles that hold `inventory.adjust`, `inventory.transfer`, `purchasing.*`, `catalogue.manage`, `finance.view`, `finance.manage` or `reports.view`.
+
+### Sign-in and recent sign-in
+
+- **Lock per client address** (QA-AUTH-4): five wrong passwords lock the account for the address they came from (`423 account_locked` there); the right password from another address still signs in. A ceiling of 50 failures from any addresses in the window locks the account everywhere. Unlocking (`POST /users/{membershipUid}/unlock`) clears both.
+- **The sign-in budget** (QA-AUTH-6): `POST /auth/activity` no longer counts against the per-address limit of `POST /auth/*`.
+- **Step-up** (QA-AUTH-2): these changes need a sign-in or `POST /auth/confirm-identity` in the last 10 minutes, else `403 reauthentication_required`: `PUT /settings`; creating and changing roles and applying recommended roles; inviting; adding, creating managed logins for, resetting the password of and changing users; `POST /data-export`; `PUT /finance/period-lock`; every webhook write; every notification-provider write; `POST /customers/{uid}/data-export` and `/anonymise`; `GET /customers/export`; every `/platform` write and the platform export; `POST /platform/keys/reseal`; `POST /platform/retention/run`; `POST /platform/approvals` (asking; approving already takes the password). The OpenAPI document marks them `x-step-up: true`.
+
+### Money
+
+- **Quantities** are whole numbers: `1.5` is `400 malformed_request`, no longer truncated (QA-SALES-1).
+- **Payment amounts** may not have more decimals than the currency: `999.995` TZS is `422 invalid_amount_precision`, no longer rounded (QA-SALES-2).
+- **Voiding a voucher** (QA-FIN-2): `POST /vouchers/{uid}/void {"reason"}`. `reason` is required (`422 reason_required`); a voucher no longer ACTIVE is `422 voucher_not_active`; one with money on it always needs an approval (`VOUCHER_VOID`, amount = its balance, reference = its masked code). The balance is booked Dr 2300 Vouchers Outstanding / Cr 4200 Forfeited Vouchers (new account, REVENUE), event `voucher.voided`.
+- **VAT registration** (QA-FIN-3): a VAT-registered pharmacy has its TIN and VRN: `422 tin_required` / `vrn_required`. The receipt prints both.
+
+### Subscriptions (QA-BILL-1 to 3)
+
+- `POST /platform/subscriptions/run` runs as of today (the application clock; the simulated one in the sim profile) or an earlier day: a later `asOf` is `422 as_of_in_future`.
+- `POST /platform/subscriptions/invoices/{uid}/payments` needs `amount` > 0 (`422 amount_required`), equal to the invoice (`payment_short`, or `422 payment_over` with `paid`, `total`, `currency`), and `paidOn` not after today (`422 paid_on_in_future`).
+
+### Files, errors and headers
+
+- An upload over the size limit is `413 file_too_large` (QA-FILES-1). A number too large for its column or a text too long is `422 value_out_of_range` (no longer `409`).
+- An upload whose first bytes are not those of its declared type (PNG, JPEG, WebP, PDF) is `415 content_mismatch`, and nothing is kept (QA-FILES-2).
+- A `405` carries `Allow` (QA-API-1). Every API response carries `Strict-Transport-Security: max-age=31536000; includeSubDomains`, and `Cache-Control: no-store` whenever the request was authorised (QA-OPS-5).
+
+### Audit and the platform
+
+- Root actions on a pharmacy are events of their own (QA-PLAT-1), in the platform trail with kind and reason, and in the pharmacy's trail with the kind (the root's note stays in the platform's): `TENANT_SUSPENDED`, `TENANT_REACTIVATED`, `TENANT_CLOSED`, `TENANT_REOPENED`, `LEGAL_HOLD_PLACED`, `LEGAL_HOLD_LIFTED`. `ROOT_REQUEST` no longer records root's reads of platform lists, `POST /auth/activity` or stream tickets; root's reads inside a pharmacy stay recorded (`ROOT_ACTED_IN_TENANT`).
+- The automatic audit trail no longer copies a branch's running stock levels (each change is a stock movement with the balance after it), the outgoing message log or the in-app inbox (QA-PERF-3).
+- The tenant data export names vouchers by their masked code (`••••7K2Q`) (QA-PRIV-1).
+
+### Local development
+
+- `pharmacy.notifications.smtp.plaintext-hosts` (`PHARMACY_NOTIFICATIONS_SMTP_PLAINTEXTHOSTS`): hosts reached without TLS when the provider has no username, for a local mail catcher such as Mailpit; honoured in the `local` and `sim` profiles only (the application refuses to start with it anywhere else), and each must also be in `allowed-hosts` (QA-WORLD-3).
+- A local data directory made by another PostgreSQL major is refused at start with what to do (QA-OPS-4): start a matching server on the port first, `pg_upgrade` it, or use a new directory.
+
+### New refusal reasons
+
+`approval_attempts_locked` (423), `approver_code_required`, `invalid_code`, `stock_expired`, `invalid_amount_precision`, `reason_required`, `voucher_not_active`, `tin_required`, `vrn_required`, `as_of_in_future`, `amount_required`, `paid_on_in_future`, `payment_over`, `value_out_of_range` (422), `content_mismatch` (415), `file_too_large` (413).

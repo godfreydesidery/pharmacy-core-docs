@@ -1,5 +1,50 @@
 # Pharmacy Core: full regression, adversarial review and penetration test, 29 Nov 2026
 
+## Fix status (kept current)
+
+**29 Nov 2026 (evening) — 30 of the 37 findings fixed and shipped on branch `qa-fixes-2026-11-29`; QA-OPS-5 and QA-WORLD-3 partly; the world and chaos fixes (QA-WORLD-1, 2, 4, 5) and the Terraform logging (QA-INFRA-1) deferred by the owner ("wind up"). One Low finding added: QA-OPS-6 (a closed SSE stream logged as an ERROR, [api #90](https://github.com/godfreydesidery/pharmacy-core-api/issues/90)), deferred.** Pull requests: api [#91](https://github.com/godfreydesidery/pharmacy-core-api/pull/91), web [#71](https://github.com/godfreydesidery/pharmacy-core-web/pull/71), docs [#28](https://github.com/godfreydesidery/pharmacy-core-docs/pull/28) (they deploy together). Owner's decisions of 29 Nov applied: a batch is not sold on its expiry date; an approval covers only its request; cashiers do not see cost. Fails-without-fix: all 20 API regression tests and the 3 new web specs were run against main's code and failed.
+
+| ID | Status | Fix | Guarding test (fails without the fix) |
+|---|---|---|---|
+| QA-APPR-1 | fixed | approval bound to action, reference, branch, requester, amount ≤ approved; DEEP_DISCOUNT bound to the sale's idempotency key | `QaRegressionTest.approvalIsBoundToItsRequest`, `ControlsSalesTest.deepDiscount` |
+| QA-AUTH-3 | fixed | approver check outside the read-only transaction (failures now persist); 3 wrong tries per requester in 15 min → 423 | `QaRegressionTest.approvalGuessesAreLimited` |
+| QA-AUTH-6 | fixed | `POST /auth/activity` out of the sign-in budget | `QaRegressionLimitsTest.activityPingsDoNotUseTheSignInBudget` |
+| QA-POS-1 | fixed | one checkout at a time while its confirmation is open; confirm dialogs with a key are not queued twice | web `pos.page.spec` "a double click…", `confirm.spec` "answers no at once…" |
+| QA-WORLD-5 | deferred | Deferred on 29 Nov 2026 (owner: wind up). Fixes written (16-character chaos password, two-root erasure, owner-approved late opening stock, retention checked against the clamped clock, exports through the job) but not run; kept as a patch in the QA register | — |
+| QA-SALES-1 | fixed | `accept-float-as-int: false` | `QaRegressionTest.fractionalQuantityIsRefused` |
+| QA-FIN-2 | fixed | void needs a reason and a VOUCHER_VOID approval; Dr 2300 / Cr 4200 Forfeited Vouchers | `QaRegressionTest.voucherVoidIsControlledAndBooked` |
+| QA-PRIV-1 | fixed | export masks voucher codes | `QaRegressionTest.exportMasksVoucherCodes` |
+| QA-AUTH-1 | fixed | approver's TOTP code required when they have one | `QaRegressionTest.approverGivesTheirSecondFactor` |
+| QA-AUTH-2 | fixed | step-up on 52 admin and root writes | `QaRegressionTest.adminChangesNeedARecentSignIn` |
+| QA-AUTH-4 | fixed | lock per (account, client address) + 50-failure account ceiling; unlock clears both | `QaRegressionTest.lockIsPerClientAddress` |
+| QA-AUTH-5 | fixed | `inventory.cost` permission (V26 backfill), cost fields left out of every answer and export without it, hidden in the web | `QaRegressionTest.cashiersDoNotSeeCost`, web `products.cost.spec` |
+| QA-PLAT-1 | fixed | TENANT_SUSPENDED/REACTIVATED/CLOSED/REOPENED/LEGAL_HOLD_* in both trails; platform reads and heartbeats no longer ROOT_REQUEST | `QaRegressionTest.rootActionsAreAudited` |
+| QA-PERF-2 | fixed | root export is a background job with a link; synchronous GETs removed | `QaRegressionTest.rootExportIsABackgroundJob`, web `pharmacy-export.spec` |
+| QA-PERF-3 | fixed | stock levels, message log and inbox out of the automatic audit (8 → about 3 rows per sale on the world's data) | `QaRegressionTest.aSaleWritesFewAuditRows` |
+| QA-API-1 | fixed | `Allow` on 405 | `QaRegressionTest.allowHeaderAndHsts` |
+| QA-FIN-3 | fixed | TIN and VRN required when VAT-registered; printed on the receipt | `QaRegressionTest.vatRegistrationNeedsTinAndVrn`, web `receipt.component.spec` |
+| QA-OPS-4 | fixed | another PostgreSQL major's data directory refused with guidance; runbook and world README | `LocalDatabaseVersionTest` |
+| QA-OPS-5 | partly | HSTS and no-store on API responses; removing the API's public Railway domain is the owner's (dashboard) | `QaRegressionTest.allowHeaderAndHsts` |
+| QA-TEST-1 | fixed | e2e seeds its own pharmacy, picker selectors, workspace by name; layout spec added | e2e run (§ re-verification) |
+| QA-BILL-1 | fixed | future `asOf` refused (test profile may opt in) | `QaRegressionLimitsTest.subscriptionRunsAndPaymentsAreChecked` |
+| QA-BILL-2 | fixed | amount required, not dated after today | same |
+| QA-BILL-3 | fixed | overpayment refused (`payment_over`) | same |
+| QA-FILES-1 | fixed | 413 `file_too_large`; numeric overflow / too long → 422 `value_out_of_range` | `QaRegressionLimitsTest.uploadOverTheLimitIs413`, `QaRegressionTest.uploadsAreChecked` |
+| QA-FILES-2 | fixed | magic bytes checked for PNG, JPEG, WebP, PDF (415 `content_mismatch`) | `QaRegressionTest.uploadsAreChecked` |
+| QA-SALES-2 | fixed | payment amounts with more decimals than the currency refused | `QaRegressionTest.paymentPrecisionIsChecked` |
+| QA-UI-1 | fixed | money wraps, one KPI per row under 480 px | e2e `layout.spec` |
+| QA-WORLD-1 | deferred | Deferred (owner: wind up). Exact cent checks, one receivables formula, in-transit at batch cost written, not run | — |
+| QA-WORLD-2 | deferred | Deferred (owner: wind up). Vouchers/2300, daily balances, unposted documents and VAT checks written, not run; till cash, controlled register, platform revenue not started | — |
+| QA-API-2 | fixed | `contracts/routes.md` generated from `openapi.json` (381 operations), CI check; api-v1.md §26 | `node contracts/generate-routes.mjs --check` |
+| QA-A11Y-1 | fixed | user chip collapses to the avatar under 480 px | e2e `layout.spec` |
+| QA-WORLD-3 | partly | API side shipped: `pharmacy.notifications.smtp.plaintext-hosts` (local/sim only). The world launcher change is deferred | `SmtpRulesTest.plaintextCatcher` |
+| QA-PERF-1 | fixed, not re-measured | stat cards and loading lists keep their height; CLS not re-measured (deferred) | — |
+| QA-WORLD-4 | deferred | Deferred (owner: wind up). Baseline check and red-run exit written, not run; not traced | — |
+| QA-A11Y-2 | fixed | 24 px chip and row targets | e2e `layout.spec` |
+| QA-INFRA-1 | deferred | Deferred (owner: wind up). Written and validated (terraform validate x3, TFLint 0) on pharmacy-core-infra branch `qa-fixes-2026-11-29` (d779b2e), not merged | — |
+| QA-I18N-1 | fixed | `pricing.priceSaved`; i18n-check fails on a key defined twice (6 more duplicates fixed) | `npm run i18n:check` |
+
+
 **Verdict: NO-GO for main as it stands.** Main (api 38bec99, web d547f57, docs ac9a4b4) builds, passes every automated suite and holds tenant isolation, but four High product defects are open: one approval can be reused for another sale or branch, the approval box lets staff guess a manager's password without limit, the app's own activity pings use up the sign-in budget of tills that share an internet line, and a double click at the till can record the same sale twice. Main is already live on Railway (deployed 24 Nov), so these four should be fixed before more pharmacies are signed. The simulation's chaos suite also no longer runs against main (one High test-tooling finding).
 
 | | Critical | High | Medium | Low | Total |
