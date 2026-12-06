@@ -740,7 +740,7 @@ Every amount is in the base currency. An account opens the first time a customer
 
 **Payment rules**:
 - A payment settles open charges oldest first, or the charges named in `allocateTo`, in that order. Whatever is left stays on the account as credit.
-- A payment in a foreign currency records the `currency`, the `foreignAmount` and the `exchangeRate` (base units per 1; null means the day's rate). The account is credited the base value rounded to cents. The sub-cent rounding posts to `7000 FX Gains/Losses`.
+- A payment in a foreign currency records the `currency`, the `foreignAmount` and the `exchangeRate` (base units per 1; null means the day's rate). The account is credited the base value rounded to cents. The sub-cent rounding posts to its own account, `7010 FX Rounding Differences` (from API 1.12.0; before that it went to `7000 FX Gains/Losses`).
 
 **Refusals:**
 
@@ -1312,7 +1312,8 @@ The complete, generated reference is now `docs/openapi.json` in the api repo (Op
 **Foreign-currency receipts (STD-17)**
 - `baseTotal` (the payable) is the receipt's total converted once (HALF_UP, base minor units). Each
   line's `baseValue` (new in `ReceiptLineView`) is its line total converted once and is what the
-  stock is received at. The difference (`base_rounding`, purchasing/V9) posts to 7000.
+  stock is received at. The difference (`base_rounding`, purchasing/V9) posts to 7010 FX Rounding Differences
+  (from API 1.12.0; 7000 before).
 
 **Supplier statement (PERF-5)**
 - `GET /suppliers/{uid}/statement?from&to&cursor&limit` — local days, default the 90 days to today,
