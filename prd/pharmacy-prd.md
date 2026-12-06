@@ -249,7 +249,7 @@ Priority: **P0** is required for launch, **P1** should ship soon after launch, *
 ### 5.4 Shift close (Cashier / Manager)
 1. The cashier counts cash by denomination.
 2. The system compares the count with expected cash, mobile money and card totals.
-3. The variance is recorded. The manager approves and the Z-report is generated.
+3. The variance is recorded and the Z-report is generated. A manager's approval (code) is needed only when the cash variance is above the pharmacy's approval limit; a close within the limit needs none. (Owner decision, 6 Dec 2026.)
 
 ---
 
