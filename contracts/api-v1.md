@@ -1489,3 +1489,33 @@ The defects of `qa/regression-adversarial-2026-11-29.md` and the owner's decisio
 ### New refusal reasons
 
 `approval_attempts_locked` (423), `approver_code_required`, `invalid_code`, `stock_expired`, `invalid_amount_precision`, `reason_required`, `voucher_not_active`, `tin_required`, `vrn_required`, `as_of_in_future`, `amount_required`, `paid_on_in_future`, `payment_over`, `value_out_of_range` (422), `content_mismatch` (415), `file_too_large` (413).
+
+## Changes in API 1.12.0 and 1.13.0 (6 Dec 2026)
+
+Owner decisions of 6 Dec 2026 (second and third sets) and the round 6–7 QA fixes. Additive unless stated.
+
+### Money (1.12.0)
+- **Money transfers** between the cash (1000), bank (1010) and mobile-money (1020) accounts: `POST /finance/money-transfers` `{ "fromAccount", "toAccount", "amount", "transferDate", "reference" }` → `MoneyTransferView` `{ uid, number, branchUid, fromAccount, fromAccountCode, toAccount, toAccountCode, amount, transferDate, reference, createdAt, createdBy }`; `GET /finance/money-transfers` lists them (page). Recorded in the ledger and audited.
+- A payment that would overdraw a money account is **saved**, with a warning in the envelope's `warnings` (not refused).
+- FX rounding posts to `7010 FX Rounding Differences` (see above).
+
+### Refunds (1.12.0, tightened in 1.13.0)
+- A cash refund larger than the drawer's expected cash is refused with `422 refund_exceeds_drawer` (with `cashRefund` and `available`). The cashier may then send `"cashRefundMethod": "MOBILE_MONEY" | "VOUCHER" | "ACCOUNT_CREDIT"` on `POST /sales/{uid}/returns`; the refund line shows `insteadOf: "CASH"`.
+- 1.13.0: `cashRefundMethod` is accepted **only** when a plain cash refund would be refused that way; otherwise `422 cash_refund_method_not_needed` (the drawer can pay, no drawer is kept, or there is no cash part).
+- 1.13.0: with `MOBILE_MONEY`, `refundReference` (the customer's number or the M-Pesa code, at most 64 characters) is required: `422 refund_reference_required`. It is stored as the refund line's `reference` and in the audit.
+- 1.13.0: the approval reference of a refund paid another way names it: `"<sale number> paid by MOBILE_MONEY instead of CASH"`. An approval for the plain refund does not cover it.
+
+### Exchange rates (1.12.0, 1.13.0)
+- An automatic refresh that moves a rate more than 20% from the rate in use is **held**, not used: `GET /fx/rates/pending` lists `PendingRateView` `{ uid, base, quote, rate, previousRate, changePercent, maxChangePercent, source, arrivedOn, arrivedAt, status, decidedAt, decidedBy }`. `POST /fx/rates/pending/{uid}/accept` and `/reject` need `finance.manage` and `approvals.grant`. A settled one answers `409 pending_rate_settled` (with `outcome`). Managers are told ("Exchange rate held"), once per held rate.
+- The rate in use on a day is the one **decided last**: a manual rate or an accepted held rate always counts as the newest decision; a refresh bringing the same rate changes nothing.
+- 1.13.0: `POST /fx/rates` against the pharmacy's own currency must be recorded foreign → base (e.g. `USD/TZS`); the inverse is `422 rate_direction` with `expectedBase` and `expectedQuote`.
+
+### Pricing (1.12.0, 1.13.0)
+- A Normal price cut is judged against the highest Normal of the last 30 days (steps add up). The below-cost warning uses the latest received batch cost.
+- A pricing plan is checked again on its start date; if its deep prices need approval at that moment it is **held** (`heldAt`, `heldReason`), sales do not use it, and managers are told. `POST /pricing-plans/{plan}/release` asks for the `DEEP_PRICE` approval (an every-branch approver for a tenant-wide plan). Until the check has run on its start day, a plan does not price sales, and saving it is judged as switching it on.
+- 1.13.0: `GET /pos/price-plans` gives each plan `available` and, when false, `unavailableReason`: `HELD`, `STARTING` (start day, not yet checked) or `OUT_OF_DATES`.
+
+### Other (1.12.0, 1.13.0)
+- A supplier debit note needs a supplier reference.
+- The Pharmacist preset gets `inventory.transfer` (pharmacies that edited the role keep theirs).
+- 1.13.0: a password is also refused with `422 common_password` when it contains the user's display name (a word of 4 or more letters), a pharmacy's name, legal name or code, or a common word plus a year repeated.
