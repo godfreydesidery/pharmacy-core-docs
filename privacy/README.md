@@ -27,11 +27,12 @@ controller of its own data: the pharmacies' account and billing contacts, root a
 and the security logs it keeps to run the service. **Counsel (C1):** confirm this split,
 especially for staff with a personal account used across several pharmacies.
 
-## Status (23 Nov 2026)
+## Status (23 Nov 2026; hosting updated 13 Dec 2026)
 
 | Item | State |
 |---|---|
-| Hosting | Moving from Railway US-East to AWS **af-south-1 (Cape Town, South Africa)** (owner's decision). The move is a cross-border transfer out of Tanzania: see [data-map.md](data-map.md) |
+| Hosting | Production will run on AWS **af-south-1 (Cape Town, South Africa)** (owner's decision). It is **not live yet**, so no pharmacy's real personal data is hosted anywhere today. Going live is a cross-border transfer out of Tanzania: see [data-map.md](data-map.md) |
+| Test environments | **Test data only.** The UAT server (AWS EC2, eu-north-1, Stockholm) and, until 13 Dec 2026, Railway US-East (now retired) never held real personal data. Real pharmacy data must never be loaded into them: see [data-map.md](data-map.md) |
 | Whole-pharmacy export | **Built.** Background ZIP of every table and file, signed link for 15 minutes, kept 7 days |
 | Whole-pharmacy closure and erasure | **Built.** Close, 30-day cooling-off, erasure by a root administrator, legal hold stops it |
 | Nightly retention | **Built.** Sessions, codes, invitations, message logs, deliveries, events, exports, audit months |
@@ -46,7 +47,7 @@ especially for staff with a personal account used across several pharmacies.
 | C1 | Controller/processor split above, including staff personal accounts that span pharmacies and the platform's root administrators who can see pharmacy data for support |
 | C2 | Registration with the PDPC: does the platform register as a processor (and a controller for its own data), and must every pharmacy register as a controller? Fees, the 5-year validity, renewal, and whether we may help pharmacies register |
 | C3 | Lawful basis for health data (prescriptions, patient names, controlled-drug sales, diagnosis codes on insurance claims). Is it sensitive personal data needing written consent, or covered by an exception (medical care under a health professional, a legal obligation under pharmacy and medicines law)? |
-| C4 | The transfer to South Africa: section 31 (adequate country) or 32, whether South Africa's POPIA counts as adequate, the transfer permit (Regulation 20) and who applies (each pharmacy, the platform, or both). Whether data subjects' consent is needed, since the permit form asks for it. Must this be in place **before** the cut-over? |
+| C4 | The transfer to South Africa: section 31 (adequate country) or 32, whether South Africa's POPIA counts as adequate, the transfer permit (Regulation 20) and who applies (each pharmacy, the platform, or both). Whether data subjects' consent is needed, since the permit form asks for it. Must this be in place **before** production goes live? |
 | C5 | Breach notice: the Act says "without undue delay" (s. 27(5)) with no fixed hours. Is our 72-hour target right, what is the PDPC's prescribed form, and must data subjects be told? |
 | C6 | DPO: who must appoint one, whether the DPO must be registered with or reported to the PDPC, required qualifications, and any periodic (for example quarterly) compliance reports |
 | C7 | Deadlines and fees for data subject requests, and the identity checks expected |

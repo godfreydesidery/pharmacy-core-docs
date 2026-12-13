@@ -3,8 +3,8 @@
 This is an outline of the agreement between **the platform** (the company that runs Pharmacy
 Core, the **processor**) and **each pharmacy** (the **controller**). It lists what the agreement
 must cover, so counsel can draft it (**C14**). It would sit alongside the subscription terms and
-be accepted when a pharmacy signs up. Existing pharmacies would accept it before the cut-over to
-AWS.
+be accepted when a pharmacy signs up. Production is not live yet, so every pharmacy accepts it
+before its first real data is entered.
 
 ## 1. Parties and roles
 

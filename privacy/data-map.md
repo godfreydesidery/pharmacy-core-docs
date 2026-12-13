@@ -2,8 +2,15 @@
 
 This map shows where personal data lives, how it moves, and which movements cross a border. The
 target hosting is AWS **af-south-1 (Cape Town, South Africa)**, described in `pharmacy-core-infra`.
-Until the cut-over, production still runs on Railway **US-East** (`iad`). That is a transfer to the
-United States, and the move ends it.
+Production is **not live yet**: no pharmacy's real personal data is hosted anywhere today.
+
+**Test environments hold test data only.** Railway **US-East** (`iad`) was the QA environment
+until 13 Dec 2026 and never held real personal data. It is retired: stopped on 13 Dec 2026, its
+database and volume deleted after 30 days, with a record. The UAT server
+(`pharmacy-uat.davaghana.app`, AWS EC2 in **eu-north-1, Stockholm**) holds test data only. Neither
+is a transfer of personal data. **Rule:** real pharmacy data (a copy of production, a real
+pharmacy's import) must never be loaded into a test environment. Doing so would be a transfer to
+Sweden (EU) and needs the same steps as T1.
 
 ```
  Pharmacy (Tanzania)                    AWS af-south-1, South Africa
@@ -30,7 +37,7 @@ United States, and the move ends it.
 | RDS automated backups and snapshots | af-south-1 | Full copies of the database | Same KMS key | 35 days (point-in-time recovery) |
 | AWS Backup vault | af-south-1 | Daily database snapshots | KMS | 35 days. **No cross-region copy** (off by default) |
 | S3 files bucket | af-south-1 | Uploaded files (prescription images, attachments, logos), pharmacy export ZIPs | SSE-KMS, own key; TLS-only policy | Live files while the pharmacy exists; deleted or overwritten versions 90 days; exports 7 days (app), 30 days (backstop) |
-| S3 dump bucket | af-south-1 | `pg_dump` archives (the cut-over dump, manual backups) | SSE-KMS; Object Lock (governance) | 35-day lock, expiry after 90 days |
+| S3 dump bucket | af-south-1 | `pg_dump` archives (manual backups) | SSE-KMS; Object Lock (governance) | 35-day lock, expiry after 90 days |
 | CloudWatch Logs | af-south-1 | Application logs (masked message addresses; slow SQL statements may contain values) | AWS-managed | 90 days |
 | Secrets Manager | af-south-1 | Database passwords, encryption keyring | KMS | Until rotated |
 | ECR | af-south-1 | Container images (no personal data) | AES-256 | Last 50 images |
@@ -45,11 +52,12 @@ hold client IP addresses. WAF keeps only sampled requests, for about 3 hours, in
 
 | # | From → to | What | Status |
 |---|---|---|---|
-| T1 | Tanzania → **South Africa** (AWS af-south-1) | All personal and health data | **Planned (cut-over).** Main transfer; needs the steps below |
-| T2 | Tanzania → **United States** (Railway US-East) | All personal and health data | **Current.** Ends at the cut-over. Then the Railway database and volume are deleted, with a record |
+| T1 | Tanzania → **South Africa** (AWS af-south-1) | All personal and health data | **Planned (go-live).** Main transfer; needs the steps below before the first real pharmacy |
+| T2 | Tanzania → **United States** (Railway US-East) | Test data only | **None.** Railway was the QA environment and never held real personal data. Retired 13 Dec 2026; its database and volume are deleted after 30 days, with a record |
 | T3 | Tanzania/South Africa → the email provider's country | Recipient email and message (receipts, digests, account links) | Depends on the provider chosen (for example US for Resend, Mailtrap or Twilio) |
 | T4 | → the SMS/WhatsApp provider's country | Phone number and message | Beem: Tanzania. Africa's Talking: Kenya/regional. Twilio: US (**to confirm per provider**) |
 | T5 | South Africa → another AWS region (backup copy) | Database snapshots | **Off.** The infrastructure keeps every backup in af-south-1. Turning it on is a new transfer |
+| T6 | Tanzania → **Sweden** (UAT server, AWS eu-north-1) | Test data only | **None** while it holds test data only. Loading real pharmacy data there would make it a transfer to the EU, needing the same steps as T1 |
 
 ### What the Act requires for T1 (to confirm with counsel, C4)
 
