@@ -1,5 +1,7 @@
 # Deployment
 
+Which environments exist, and how to tell them apart: [Environments](environments.md).
+
 ## Database roles (once per database)
 
 ```sql
@@ -68,7 +70,7 @@ create database pharmacy owner pharmacy_owner;
 Migrations are additive (expand, migrate, contract), so the old and new versions run side by side
 during a rolling deploy; a `run-only` instance accepts migrations newer than itself. Each migration
 statement waits at most 5 s for a lock. What a partly finished run leaves and how to resume: api
-repo `docs/runbook/migrations.md`. Railway still uses `migrate-and-run`.
+repo `docs/runbook/migrations.md`. The UAT server still uses `migrate-and-run`.
 
 ## Health and probes
 
@@ -170,7 +172,7 @@ logged at ERROR with the stable prefix **`JOB_FAILED`**:
 
 | Variable | Value on ECS | Notes |
 |---|---|---|
-| `PHARMACY_MANAGEMENT_PORT` | `8081` | Unset: actuator shares 8080 and serves only health (local, Railway) |
+| `PHARMACY_MANAGEMENT_PORT` | `8081` | Unset: actuator shares 8080 and serves only health (local, the UAT server) |
 | `PHARMACY_LOG_FORMAT` | `json` | One JSON object per line on stdout (Spring Boot structured logging, Elastic Common Schema: `@timestamp`, `log.level`, `log.logger`, `message`, `correlationId`, `error.*`). `ecs`, `logstash`, `gelf` also work; unset is plain text |
 | `PHARMACY_FILES_STORAGE` | `s3` | With `PHARMACY_FILES_S3_BUCKET` and `PHARMACY_FILES_S3_REGION=af-south-1`; the task role grants the bucket |
 | `PHARMACY_DB_POOL_SIZE` | e.g. `20` | Per instance. Keep N × (pool + 1 listener) + the migrator below RDS `max_connections` |

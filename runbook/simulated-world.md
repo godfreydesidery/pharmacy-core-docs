@@ -17,7 +17,7 @@ Why it is built this way: [ADR 0011](../architecture/decisions/0011-application-
 
 | Where the API runs | Clock | What is different |
 |---|---|---|
-| Normal deployment (Railway, production) | The system clock, in UTC | Nothing |
+| Normal deployment (UAT, production) | The system clock, in UTC | Nothing |
 | Under the `sim` profile | A `SimulatedClock`: runs at real speed from a chosen start and moves forward on command | See *The `sim` profile* below |
 
 All code reads the time from one application clock: services take the injected `Clock`, and

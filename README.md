@@ -21,6 +21,7 @@ The web app and any external system talk to the API only through the contract in
 | [`architecture/overview.md`](architecture/overview.md) | System and module architecture, request and event flows, tenancy, scaling |
 | [`architecture/decisions/`](architecture/decisions/) | Architecture decision records (ADRs) |
 | [`runbook/local-development.md`](runbook/local-development.md) | Run the API and the web app locally |
+| [`runbook/environments.md`](runbook/environments.md) | UAT and production: names, tags, image tags, how each is deployed |
 | [`runbook/deployment.md`](runbook/deployment.md) | Configuration, database roles, migrations, probes, scaling |
 | [`runbook/simulated-world.md`](runbook/simulated-world.md) | The simulated clock (`sim` profile), and the simulated market that plays a quarter through the API and checks the books nightly |
 | [`privacy/`](privacy/README.md) | Privacy pack (Tanzania PDPA 2022): records of processing, data map and transfers, sub-processors, breach response, DPO, data subject requests, retention, processor agreement outline |
