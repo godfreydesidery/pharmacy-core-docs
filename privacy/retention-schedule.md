@@ -82,7 +82,7 @@ later feature.
 | Database point-in-time backups | **35 days** | `db_backup_retention_days` (infra) |
 | AWS Backup daily snapshots | **35 days**, in af-south-1 only | database module (infra) |
 | `pg_dump` archives in the dump bucket | Locked 35 days, expire after **90 days** | storage module (infra) |
-| Railway (old hosting) | Stopped at the cut-over; deleted after **30 days**, with a deletion record | cut-over plan |
+| Railway (old QA environment, test data only) | Stopped 13 Dec 2026; database and volume deleted after **30 days** (on or after 12 Jan 2027), with a deletion record | owner decision, 13 Dec 2026 |
 
 **Erasure and backups.** After a pharmacy or a person is erased, copies survive in backups for up
 to 35 days and in noncurrent S3 versions for up to 90 days. Then they expire. Backups are kept for
