@@ -12,7 +12,7 @@ resource.
 | Status | Live since 13 Dec 2026 | Not live yet |
 | Data | **Test data only.** Never load real pharmacy, patient or staff data ([data map](../privacy/data-map.md), T6) | Real data |
 | Address | https://pharmacy-uat.davaghana.app | To be decided (a name without a suffix, e.g. `pharmacy.davaghana.app`) |
-| Server | AWS EC2 t3.medium, eu-north-1 (Stockholm): Coolify, with nginx in front | To be decided: its own Coolify server (recommended), or the ECS stack in `pharmacy-core-infra` |
+| Server | One AWS EC2 server, t3.medium, eu-north-1 (Stockholm): Coolify, with nginx in front | The same server, in Coolify's `production` environment |
 | Image tag | `:main` | `:production` |
 | Deployed | Automatically on every merge to `main` | By hand, with the **Promote to production** workflow. It takes a commit that passed UAT; the image is retagged, not rebuilt |
 | Database | Its own (`pharmacy-db-uat`), started empty | Its own, starts empty; nothing is copied from UAT |
@@ -46,7 +46,7 @@ Every resource name ends in the environment's short name: `pharmacy-<part>-<env>
 
   `coolify.resourceName` is set when a container is created, so it still shows an old name until
   the next deploy.
-- **Network aliases.** On the UAT server, the web app reaches the API as
+- **Network aliases.** In UAT, the web app reaches the API as
   `http://pharmacy-uat-api:8080` (alias `pharmacy-uat-api`, and `pharmacy-uat-web` for the web
   app).
 
@@ -72,19 +72,18 @@ Every resource name ends in the environment's short name: `pharmacy-<part>-<env>
 
 ### AWS
 
-- **The UAT server** was made by hand. Give it the tags `Name=pharmacy-uat`,
-  `Environment=uat` and `Project=pharmacy-core` in the EC2 console. Do the same for any server made
-  by hand.
-- **The Terraform stack** (`pharmacy-core-infra`) tags every resource with `Project=pharmacy-core`
-  and `Environment=<env>` and names it `pharmacy-<env>-…`. Its environments are called
-  `staging` and `prod`; its `staging` is a UAT-like environment and is not in use.
+- **The server** (EC2, made by hand) hosts both environments, so it carries no environment tag.
+  The environments are told apart inside it: by Coolify environment, resource name and tag.
+- **The Terraform stack** (`pharmacy-core-infra`) is not in use. It would tag every resource with
+  `Project=pharmacy-core` and `Environment=<env>` and name it `pharmacy-<env>-…`; its environments
+  are `uat` and `prod`, the same short names as here.
 
 ### DNS (Cloudflare, DNS only)
 
 | Record | Points to |
 |---|---|
-| `pharmacy-uat.davaghana.app` | The UAT server |
-| `coolify.davaghana.app` | The UAT server (the Coolify panel) |
+| `pharmacy-uat.davaghana.app` | The server (UAT's web app) |
+| `coolify.davaghana.app` | The server (the Coolify panel) |
 
 ## Rules
 
