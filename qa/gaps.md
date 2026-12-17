@@ -445,7 +445,7 @@ The gaps are in the personal details (email, phone, name, password) that all pha
 |---|---|---|
 | How it starts | Invitation by email | Created directly by a pharmacy admin |
 | Belongs to | The person | One pharmacy |
-| Signs in with | Email | `username@PHARMACYCODE` in the normal sign-in box (`juma@DAWA`); username unique within the pharmacy, upper/lower case ignored |
+| Signs in with | Email | `username@pharmacycode` in the normal sign-in box (`juma@dawa`), stored and shown in lower case; username unique within the pharmacy, upper/lower case ignored when typed. The pharmacy code (shown as `DAWA` elsewhere) never changes; from 17 Dec 2026 a new one is 3–12 letters A–Z only (no digits, spaces or symbols) and may not be an offensive word, someone else's brand or a platform word (list: pharmacy-core-api `modules/tenancy/src/main/resources/tenancy/blocked-pharmacy-codes.txt`). Older codes are kept |
 | Email and phone | Identity: verified, unique, changed only by the person | Contact details only: not unique, the admin may edit them |
 | Password | Set only by the person | The admin sets a temporary one; the person must change it at first sign-in |
 | Lockout and recovery | Lock ends on its own; the person resets by email (later also by verified phone). No pharmacy admin may unlock or reset it | The admin may unlock or reset it; each reset is audited and the person told (SMS first) |
